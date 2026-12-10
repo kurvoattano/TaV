@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -eu
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+OUT="$ROOT/build/spec-check"
+rm -rf "$OUT"
+mkdir -p "$OUT"
+PYTHONPATH="$ROOT" python3 -m unittest discover -s tests -v
+PYTHONPATH="$ROOT" python3 -m funny_compiler check examples/arithmetic.funny --emit-tokens "$OUT/tokens.txt" --emit-ast "$OUT/ast.json" --emit-ir "$OUT/program.tac" --emit-cfg "$OUT/cfg.dot"
+PYTHONPATH="$ROOT" python3 -m funny_compiler compile examples/arithmetic.funny --out "$OUT"
+FACTORIAL="$(java -Xverify:all -cp "$OUT:$OUT/funny-runtime.jar" FunnyRunner arithmetic factorial i:6)"
+test "$FACTORIAL" = "720"
+ARRAY="$(java -Xverify:all -cp "$OUT:$OUT/funny-runtime.jar" FunnyRunner arithmetic growarray)"
+test "$ARRAY" = "[42, 0, 0, 17]"
+PAIR="$(java -Xverify:all -cp "$OUT:$OUT/funny-runtime.jar" FunnyRunner arithmetic pair i:8)"
+test "$PAIR" = "[9, 10]"
+PYTHONPATH="$ROOT" python3 -m funny_compiler compile examples/assert_assume.funny --out "$OUT/assert-assume"
+ASSERT_ASSUME="$(java -Xverify:all -cp "$OUT/assert-assume:$OUT/assert-assume/funny-runtime.jar" FunnyRunner assert_assume checkedIncrement i:6)"
+test "$ASSERT_ASSUME" = "7"
+ASSERT_ASSUME_NEGATIVE="$(java -Xverify:all -cp "$OUT/assert-assume:$OUT/assert-assume/funny-runtime.jar" FunnyRunner assert_assume checkedIncrement i:-6)"
+test "$ASSERT_ASSUME_NEGATIVE" = "-5"
+PYTHONPATH="$ROOT" python3 -m funny_compiler compile examples/contracts.funny --out "$OUT/contracts"
+ABSOLUTE_POSITIVE="$(java -Xverify:all -cp "$OUT/contracts:$OUT/contracts/funny-runtime.jar" FunnyRunner contracts absolute i:7)"
+test "$ABSOLUTE_POSITIVE" = "7"
+ABSOLUTE_NEGATIVE="$(java -Xverify:all -cp "$OUT/contracts:$OUT/contracts/funny-runtime.jar" FunnyRunner contracts absolute i:-7)"
+test "$ABSOLUTE_NEGATIVE" = "7"
+SUM_TO="$(java -Xverify:all -cp "$OUT/contracts:$OUT/contracts/funny-runtime.jar" FunnyRunner contracts sumTo i:5)"
+test "$SUM_TO" = "15"
+javap -classpath "$OUT" -p -s arithmetic > "$OUT/javap.txt"
+grep -Fq 'public final class arithmetic' "$OUT/javap.txt"
+grep -Fq 'public static int add(int, int)' "$OUT/javap.txt"
+grep -Fq 'public static int[] pair(int)' "$OUT/javap.txt"
+grep -Fq 'public static ImmutableIntArray growarray()' "$OUT/javap.txt"
+jar tf "$OUT/funny-runtime.jar" | grep -qx 'ImmutableIntArray.class'
+if command -v dot >/dev/null 2>&1; then
+    dot -Tsvg "$OUT/cfg.dot" -o "$OUT/cfg.svg"
+fi
+printf '%s\n' 'PRACTICE CHECK PASSED' "factorial(6)=$FACTORIAL" "growarray()=$ARRAY" "pair(8)=$PAIR" "checkedIncrement(6)=$ASSERT_ASSUME" "checkedIncrement(-6)=$ASSERT_ASSUME_NEGATIVE" "absolute(-7)=$ABSOLUTE_NEGATIVE" "sumTo(5)=$SUM_TO"

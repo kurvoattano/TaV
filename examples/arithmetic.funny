@@ -1,0 +1,51 @@
+add(a: int, b: int) returns result: int {
+    result = a + b;
+}
+
+factorial(n: int) requires n >= 0 returns result: int uses i: int, accumulator: int {
+    i = 1;
+    accumulator = 1;
+    while (i <= n) invariant i >= 1 {
+        accumulator = accumulator * i;
+        i = i + 1;
+    }
+    result = accumulator;
+}
+
+pair(value: int) returns first: int, second: int {
+    first = value + 1;
+    second = value + 2;
+}
+
+sumPair(value: int) returns result: int uses first: int, second: int {
+    first, second = pair(value);
+    result = first + second;
+}
+
+growarray() returns values: int[] {
+    values[0] = 42;
+    values[3] = 17;
+}
+
+copyUpdate(source: int[]) returns result: int[] {
+    result = source;
+    result[1] = 7;
+}
+
+arrayLength(source: int[]) returns result: int {
+    result = length(source);
+}
+
+choose(a: int, b: int) returns result: int {
+    if (a > b and a >= 0) {
+        result = a;
+    } else {
+        result = b;
+    }
+}
+
+inferredArray() returns result: int[] uses values {
+    values[0] = 10;
+    values[2] = 30;
+    result = values;
+}

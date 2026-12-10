@@ -1,0 +1,7 @@
+nonnegative(x: int) => x >= 0;
+
+checkedIncrement(x: int) returns result: int {
+    assert nonnegative(x);
+    assume x >= 0;
+    result = x + 1;
+}
